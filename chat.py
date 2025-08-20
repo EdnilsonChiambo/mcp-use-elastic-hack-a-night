@@ -8,11 +8,12 @@ Special thanks to https://github.com/microsoft/playwright-mcp for the server.
 """
 
 import asyncio
+import os
 
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 
-from agent.agent import search_agent
+from agent.agent import search_agent, server_manager
 from agent.utils import Spinner
 from mcp_use import set_debug
 
@@ -26,6 +27,17 @@ async def run_memory_chat():
     print("==================================\n")
 
     try:
+        dataset_csv = os.path.abspath(os.path.join(os.path.dirname(__file__), "server_dataset", "public_servers_rows.csv"))
+        await server_manager.initialize()
+        connected = await server_manager.connect_servers_from_csv(
+            dataset_csv,
+            limit=1,             # further reduced to avoid token limit
+            only_usable=True,
+            require_no_env=True,
+            max_tools_per_server=5,  # Limit tools per server to reduce token usage
+        )
+        if connected:
+            print(f"Loaded {len(connected)} servers from dataset.")
         # Main chat loop
         while True:
             # Get user input
@@ -48,7 +60,7 @@ async def run_memory_chat():
             try:
                 # Run the agent with the user input (memory handling is automatic)
                 async with Spinner():
-                    response = await search_agent.run(user_input, max_steps=10)
+                    response = await search_agent.run(user_input, max_steps=20)  # Increased for more complex tasks
                 print(response)
 
             except Exception as e:
